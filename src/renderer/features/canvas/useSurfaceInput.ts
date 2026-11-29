@@ -70,6 +70,7 @@ export function useSurfaceInput(
       },
       onMove: (dx, dy, pointer) => latest.current.arrange.move(dx, dy, pointer),
       onDoubleTap(p) {
+        latest.current.editing.doubleTap();
         const s = latest.current.state;
         const hit = s ? hitArrange(s, p, engine.camera().z) : null;
         if (!s || !hit) return;

@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { PRODUCT } from "../shared/brand.ts";
 import { INSTALLED, ROOT, config, paths } from "../shared/config.ts";
 import type {
   ApiError,
@@ -92,10 +93,19 @@ export function launchApp(): void {
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;
   const headless = process.env.CANVAS_HEADLESS === "1";
-  // Aus der installierten App: ihr eigenes Programm (Contents/MacOS/Canvas), das src/electron/main.ts selbst lädt.
+  // Aus der installierten App: ihr eigenes Programm (Contents/MacOS/<productName>), das src/electron/main.ts selbst lädt.
+  // Bis 29.11. stand hier fest „Canvas“: Seit der Umbenennung fand der Start das Programm nicht, und der
+  // unbehandelte spawn-Fehler beendete den MCP-Server („Connection closed“), sobald die App nicht schon lief.
   const bundled = INSTALLED && !headless;
-  const command = headless ? process.execPath : bundled ? path.join(ROOT, "../../MacOS/Canvas") : (createRequire(import.meta.url)("electron") as string);
+  const command = headless ? process.execPath : bundled ? bundledExecutable() : (createRequire(import.meta.url)("electron") as string);
   const args = bundled ? [] : [path.join(ROOT, headless ? "src/main/serve.ts" : "src/electron/main.ts")];
   const child = spawn(command, args, { cwd: ROOT, detached: true, stdio: "ignore", env });
+  // Startfehler nicht werfen: ensureRunning meldet nach 15 s app_not_running, der MCP-Server bleibt am Leben.
+  child.on("error", (e) => console.error(`${PRODUCT} konnte nicht starten: ${e.message}`));
   child.unref();
+}
+
+/** Programm in der installierten App, Contents/MacOS/<productName>. */
+export function bundledExecutable(root = ROOT): string {
+  return path.join(root, "../../MacOS", PRODUCT);
 }

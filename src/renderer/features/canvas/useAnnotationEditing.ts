@@ -2,7 +2,7 @@
 // Notizfeld sind Zustand der Oberfläche; gespeichert wird über den Service, der Hauptprozess meldet
 // danach den neuen Stand der Fläche.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { isPoint, type Annotation, type AnnotationDone, type CanvasState, type Rect } from "../../../shared/contracts.ts";
 import type { NewAnnotationInput } from "../../../shared/ipc.ts";
@@ -25,6 +25,13 @@ const joinNote = (note: string, text: string) => (note.trim() ? `${note.trimEnd(
 const withAnnotation = (s: CanvasState | undefined, a: Annotation): CanvasState | undefined =>
   s && { ...s, annotations: s.annotations.some((x) => x.id === a.id) ? s.annotations.map((x) => (x.id === a.id ? a : x)) : [...s.annotations, a] };
 
+/**
+ * So lange wartet ein Klick im Werkzeug Markieren, bevor er eine Punkt-Notiz anlegt. Kommt in der Zeit ein zweiter
+ * Klick, war es ein Doppelklick, und der zoomt wie im Werkzeug Auswählen. Vorher öffnete der erste Klick sofort ein
+ * Notizfeld, und der Doppelklick landete darin (25.11., Aufnahme des Launch-Films).
+ */
+export const DOUBLE_TAP_MS = 300;
+
 /** Offenes Notizfeld: zu einem neu gezogenen Rechteck oder zu einer vorhandenen Anmerkung. */
 export type Editor = ({ kind: "new"; draft: Draft } | { kind: "edit"; id: string }) & { text: string; voiced?: boolean };
 
@@ -40,6 +47,13 @@ export function useAnnotationEditing(state: CanvasState | null, history: History
   const [saving, setSaving] = useState<(Draft & { id?: string }) | null>(null);
   /** Rahmen, dessen Größe oder Lage gerade geändert wird, in Welteinheiten; bleibt bis zum neuen Stand. */
   const [adjusting, setAdjusting] = useState<{ id: string; rect: WorldRect; saved?: Rect } | null>(null);
+  /** Punkt-Notiz, die nach DOUBLE_TAP_MS kommt, falls kein zweiter Klick folgt. */
+  const pendingPoint = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelPoint = () => {
+    if (pendingPoint.current) clearTimeout(pendingPoint.current);
+    pendingPoint.current = null;
+  };
+  useEffect(() => cancelPoint, []);
 
   // Zwischenstände erst aufgeben, wenn der angezeigte Stand sie enthält. TanStack Query meldet neue Daten erst im
   // nächsten Takt (setTimeout 0); fiele der Zwischenstand mit der Antwort weg, stünde ein Bild lang der alte Stand
@@ -54,6 +68,7 @@ export function useAnnotationEditing(state: CanvasState | null, history: History
 
   // Andere Fläche: Auswahl und Entwurf gehören zur alten.
   useEffect(() => {
+    cancelPoint();
     setSelected(null);
     setDrawing(null);
     setEditor(null);
@@ -144,6 +159,7 @@ export function useAnnotationEditing(state: CanvasState | null, history: History
     },
     /** Während des Ziehens. Ein offenes Notizfeld wird vorher gesichert. */
     draft(d: Draft | null) {
+      if (d) cancelPoint();
       if (d && editor) void commit();
       setSelected(null);
       setDrawing(d);
@@ -151,14 +167,16 @@ export function useAnnotationEditing(state: CanvasState | null, history: History
     /** Griffe am Entwurf, solange das Notizfeld offen ist. */
     reshapeDraft: (rect: WorldRect) => setEditor((e) => (e?.kind === "new" ? { ...e, draft: { ...e.draft, rect } } : e)),
     drawn(d: Draft) {
+      cancelPoint();
       setDrawing(null);
       setEditor({ kind: "new", draft: d, text: "" });
     },
     /**
      * Antippen im Werkzeug Markieren (oder bei offenem Notizfeld). Offenes Notizfeld: sichern. Auf einer Anmerkung:
-     * wählen. Sonst auf einem Bild (22.11., „Notiz als Punkt“): ein Punkt mit Notizfeld.
+     * wählen. Sonst auf einem Bild (22.11., „Notiz als Punkt“): ein Punkt mit Notizfeld, erst nach DOUBLE_TAP_MS.
      */
     tap(p: Point) {
+      cancelPoint();
       if (editor) {
         void commit();
         return;
@@ -167,9 +185,16 @@ export function useAnnotationEditing(state: CanvasState | null, history: History
       if (hit) return setSelected(hit.id);
       setSelected(null);
       const item = state ? itemAt(state.items.filter((i) => i.tiles), p) : null;
-      if (item) setEditor({ kind: "new", draft: { itemId: item.id, rect: { x: p.x, y: p.y, w: 0, h: 0 } }, text: "" });
+      if (!item) return;
+      pendingPoint.current = setTimeout(() => {
+        pendingPoint.current = null;
+        setEditor({ kind: "new", draft: { itemId: item.id, rect: { x: p.x, y: p.y, w: 0, h: 0 } }, text: "" });
+      }, DOUBLE_TAP_MS);
     },
+    /** Doppelklick: Die Punkt-Notiz des ersten Klicks entfällt. */
+    doubleTap: cancelPoint,
     select: (id: string | null) => {
+      cancelPoint();
       if (editor) void commit();
       setSelected(id);
     },
