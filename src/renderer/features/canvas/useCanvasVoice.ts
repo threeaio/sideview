@@ -9,6 +9,7 @@ import { useVoiceCommands, type VoiceCommand } from "../voice/index.ts";
 import { panBy } from "./engine/camera.ts";
 import type { Engine } from "./engine/engine.ts";
 import { contentBounds } from "./engine/geometry.ts";
+import { copyImageReference } from "./copy-reference.ts";
 import { imageName, itemInView, showAnnotation, showGroup, showItem, showRegion } from "./navigation.ts";
 import type { AnnotationEditing } from "./useAnnotationEditing.ts";
 import type { Arrange } from "./useArrange.ts";
@@ -102,6 +103,14 @@ export function useCanvasVoice(engine: Engine | null, state: CanvasState | null,
         phrases: phrases(name, withoutDomain(name)),
         run: () => showItem(engine, item),
       });
+      // Kopier-Knopf an der Marke: Verweis für den Agenten in die Ablage.
+      commands.push({
+        id: `kopieren-bild-${i}`,
+        label: t("cmd.copyImage.label", { name }),
+        meaning: `Copy a reference to the image „${item.title}“ to the clipboard, to paste it to the coding agent.`,
+        phrases: say("cmd.copyImage.phrases", { name, short: withoutDomain(name) }),
+        run: () => void copyImageReference(state, item.id),
+      });
       // Die Zahl an der Marke des Bildes: Liste nur mit seinen Anmerkungen.
       if (state.annotations.some((a) => a.itemId === item.id))
         commands.push({
@@ -125,6 +134,17 @@ export function useCanvasVoice(engine: Engine | null, state: CanvasState | null,
         run: () => compare.open(item.id),
       });
     });
+    if (state.items.length)
+      commands.push({
+        id: "verweis-kopieren",
+        label: t("cmd.copy.label"),
+        meaning: "Copy a reference to the image in view to the clipboard, to paste it to the coding agent.",
+        phrases: say("cmd.copy.phrases"),
+        run: () => {
+          const seen = itemInView(engine, state.items) ?? state.items[0]!.id;
+          void copyImageReference(state, seen);
+        },
+      });
     if (versioned.length)
       commands.push({
         id: "fassungen-vergleichen",

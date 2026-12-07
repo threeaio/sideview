@@ -2,7 +2,8 @@
 // Entwurf und Notizfeld. Weit weg zeigt nur die Marke die Anmerkungen an; nah kommen Rahmen und Nummern dazu.
 // Lage in Weltkoordinaten (data-wx …); useSurface setzt sie im Takt der Kamera auf den Bildschirm.
 
-import { Fragment, useCallback, type CSSProperties } from "react";
+import { Fragment, useCallback, useEffect, useState, type CSSProperties } from "react";
+import { copyImageReference } from "./copy-reference.ts";
 import { isPoint, type CanvasState } from "../../../shared/contracts.ts";
 import type { WorldRect } from "./engine/camera.ts";
 import { imageToWorld, itemWorldRect } from "./engine/geometry.ts";
@@ -18,6 +19,13 @@ export function SurfaceOverlay({ state, editing, engine, arrange, onNotes, onCom
   const { selected, drawing, editor, saving, adjusting } = editing;
   const { t } = useT();
   const chosen = arrange.selection;
+  // Kurz ein Haken am Kopier-Knopf, damit man sieht, dass etwas in der Ablage liegt.
+  const [copied, setCopied] = useState<string | null>(null);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(null), 1500);
+    return () => clearTimeout(timer);
+  }, [copied]);
   const draftItem = editor?.kind === "new" ? state.items.find((i) => i.id === editor.draft.itemId) : undefined;
   // Liegt gerade ein gezogenes Bild darüber, verschwinden seine Rahmen, sonst lägen sie auf dem gezogenen Bild.
   const shown = state.annotations.flatMap((a, index) => {
@@ -95,6 +103,29 @@ export function SurfaceOverlay({ state, editing, engine, arrange, onNotes, onCom
                     )}
                   </button>
                 )}
+                {/* Verweis für den Agenten in die Ablage (5.12.): Name, id, Canvas, Datei. */}
+                <button
+                  type="button"
+                  className="surface-title__copy"
+                  data-surface-ui
+                  data-option={`kopieren-bild-${i}`}
+                  data-copied={copied === item.id || undefined}
+                  title={copied === item.id ? t("copyRef.done") : t("copyRef.title")}
+                  aria-label={copied === item.id ? t("copyRef.done") : t("copyRef.title")}
+                  onClick={() => void copyImageReference(state, item.id).then((ok) => ok && setCopied(item.id))}
+                >
+                  {copied === item.id ? (
+                    <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+                      <path d="M2.5 6.4 4.9 8.7 9.5 3.6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  ) : (
+                    <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+                      <rect x="2.5" y="2" width="7" height="8.5" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.3" />
+                      <path d="M4.5 1.5h3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                      <path d="M4.5 5.5h3M4.5 7.5h2" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" />
+                    </svg>
+                  )}
+                </button>
               </span>
             </div>
             {!item.tiles && (

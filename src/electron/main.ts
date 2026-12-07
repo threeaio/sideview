@@ -329,6 +329,7 @@ app.whenReady().then(async () => {
     return addFiles(canvas, [image], at, "image_pasted");
   });
   ipcMain.handle(INVOKE.nativePaste, () => win?.webContents.paste());
+  ipcMain.handle(INVOKE.copyText, (_e, text: string) => clipboard.writeText(String(text)));
   ipcMain.handle(INVOKE.applyLayout, async (_e, canvas: string, layout: Layout) => {
     await core.store.applyLayout(canvas, layout);
     core.log("layout_applied", { canvas, items: layout.items.length, groups: layout.groups.length });

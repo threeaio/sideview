@@ -21,6 +21,7 @@ export const bridge: CanvasBridge = {
   addImages: (canvas, paths, at) => raw().invoke(INVOKE.addImages, canvas, paths, at) as Promise<CanvasState>,
   pasteImage: (canvas, at) => raw().invoke(INVOKE.pasteImage, canvas, at) as Promise<CanvasState | null>,
   nativePaste: () => raw().invoke(INVOKE.nativePaste) as Promise<void>,
+  copyText: (text) => raw().invoke(INVOKE.copyText, text) as Promise<void>,
   pathForFile: (file) => raw().pathForFile(file),
   applyLayout: (canvas, layout) => raw().invoke(INVOKE.applyLayout, canvas, layout) as Promise<void>,
   removeItems: (canvas, ids) => raw().invoke(INVOKE.removeItems, canvas, ids) as Promise<RemovedItems>,

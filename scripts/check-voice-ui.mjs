@@ -7,6 +7,8 @@
 //   V4 im Vergleich: „Fassung eins“ zeigt links Fassung 1
 //   V5 im Vergleich: ein Bereich („How it works“) fährt beide Hälften hin
 //   V6 im Vergleich: „Anmerkung eins“ holt ihre Fassung nach links und fährt hin
+//   V7 Kopier-Knopf an der Marke und „A2 kopieren“ legen den Verweis auf das Bild in die Ablage (5.12.); die Prüfung
+//      fängt den Text im Fenster ab, die echte Ablage bleibt unberührt
 // Aufruf: npm run check:voice-ui
 
 import { _electron as electron } from "playwright";
@@ -92,6 +94,29 @@ try {
   await api("POST", "/api/canvases/gruppen/open", { title: "Gruppen", group: "Alpha", images: [{ path: v1, title: "A1" }, { path: v2, title: "A2" }] });
   await api("POST", "/api/canvases/gruppen/open", { group: "Beta", images: [{ path: v2, title: "B1" }] });
   await sleep(2500);
+
+  // V7: Die Ablage abfangen: die echte Ablage bleibt unberührt.
+  // Abgefangen wird im Hauptprozess, nicht im Fenster: so prüft V7 den echten Weg über die Brücke.
+  await app.evaluate(({ clipboard }) => {
+    globalThis.__copied = [];
+    clipboard.writeText = (text) => void globalThis.__copied.push(text);
+  });
+  const copied = () => app.evaluate(() => globalThis.__copied.at(-1) ?? "");
+  const ids = Object.fromEntries((await api("GET", "/api/canvases/gruppen")).items.map((i) => [i.title, i.id]));
+  // Hinfliegen und näher: klein zeigt die Marke weder Namen noch Kopier-Knopf.
+  await say("A1");
+  for (let k = 0; k < 3; k++) await say("näher");
+  await sleep(800);
+  // Die Marke liegt nach dem Heranzoomen über dem Fensterrand; der Klick geht deshalb direkt an den Knopf.
+  const shown = await page.$eval('[data-option="kopieren-bild-0"]', (b) => getComputedStyle(b).display !== "none");
+  await page.$eval('[data-option="kopieren-bild-0"]', (b) => b.click());
+  await sleep(200);
+  const clicked = await copied();
+  const tick = await page.$('[data-option="kopieren-bild-0"][data-copied]');
+  check("V7 Kopier-Knopf legt den Verweis auf A1 in die Ablage", clicked.includes(`"A1" (id ${ids.A1}) on canvas "gruppen"`) && clicked.includes(v1) && Boolean(tick) && shown, { clicked, tick: Boolean(tick), shown });
+  const copy = await say("A2 kopieren");
+  const spoken = await copied();
+  check("V7 „A2 kopieren“ legt den Verweis auf A2 in die Ablage", copy.id === "kopieren-bild-1" && spoken.includes(`"A2" (id ${ids.A2})`), { copy, spoken });
 
   const c0 = await cam();
   const down = await say("runter");

@@ -18,6 +18,7 @@ export const canvasService = {
   pathForFile: (file: File) => bridge.pathForFile(file),
   pasteImage: (canvas: string | null, at: { x: number; y: number }) => bridge.pasteImage(canvas, at),
   nativePaste: () => bridge.nativePaste(),
+  copyText: (text: string) => bridge.copyText(text),
   onPaste: bridge.onPaste,
   onStage: (cb: (stage: Stage) => void) => bridge.onStage(cb),
   addAnnotation: (canvas: string, input: NewAnnotationInput) => bridge.addAnnotation(canvas, input),

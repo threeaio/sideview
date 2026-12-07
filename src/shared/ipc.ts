@@ -14,6 +14,7 @@ export const INVOKE = {
   addImages: "canvas:add-images",
   pasteImage: "canvas:paste-image",
   nativePaste: "edit:native-paste",
+  copyText: "edit:copy-text",
   applyLayout: "canvas:apply-layout",
   removeItems: "canvas:remove-items",
   restoreItems: "canvas:restore-items",
@@ -87,6 +88,8 @@ export interface CanvasBridge {
   pasteImage(canvas: string | null, at: { x: number; y: number }): Promise<CanvasState | null>;
   /** Normales Einsetzen in das Textfeld mit dem Fokus. */
   nativePaste(): Promise<void>;
+  /** Text in die Ablage. Über den Hauptprozess: die Oberfläche darf nur das Mikrofon, nicht die Ablage. */
+  copyText(text: string): Promise<void>;
   /** Anordnung setzen: Lage von Bildern und alle Gruppen. */
   applyLayout(canvas: string, layout: Layout): Promise<void>;
   /** Bilder samt Anmerkungen löschen; gibt zurück, was „Rückgängig“ braucht. */
