@@ -2,7 +2,7 @@
 // labs/voice-control (server/jev.mjs, server/choose.mjs). Nur hier wird die API aufgerufen. Der Schlüssel
 // kommt aus der Umgebung (TYPESAFE_API_KEY), die Electron-Hülle liest ihn beim Start aus der Keychain.
 
-import { TypeSafeClient } from "@typesafe-ai/sdk";
+import { TypeSafeClient, type TypeSafeClientConfig } from "@typesafe-ai/sdk";
 import type { VoiceContext } from "../../shared/voice.ts";
 
 /** Vorgabe, wenn in den Einstellungen kein Modell steht. */
@@ -46,12 +46,21 @@ export function buildChoiceRequest(text: string, ctx: VoiceContext, model = JEV_
 
 export type JevChoice = { probabilities: Record<string, number>; addressed: number | null; inputTokens: number; ms: number };
 
+/**
+ * Sprachbefehle sollen schnell scheitern statt lange zu warten. Eine eigene Adresse bekommt die Anfrage ohne zstd:
+ * Das SDK komprimiert Anfragen ab 1 KB, ein Dienst mit derselben Schnittstelle muss das nicht können
+ * (Clev am igate las sie als kaputtes JSON, 400 „malformed JSON“, 07.12.2026).
+ */
+export function clientOptions(call: Pick<DecisionCall, "apiKey" | "baseUrl">): TypeSafeClientConfig {
+  return { apiKey: call.apiKey, ...(call.baseUrl ? { baseURL: call.baseUrl, compression: false } : {}), timeout: 6000, retry: { maxRetries: 1 } };
+}
+
 let client: { key: string; client: TypeSafeClient } | null = null;
 
 export async function askJev(text: string, ctx: VoiceContext, call: DecisionCall): Promise<JevChoice> {
-  // Sprachbefehle sollen schnell scheitern statt lange zu warten. Neuer Client, wenn Schlüssel oder Adresse wechseln.
+  // Neuer Client, wenn Schlüssel oder Adresse wechseln.
   const key = `${call.apiKey}|${call.baseUrl}`;
-  if (client?.key !== key) client = { key, client: new TypeSafeClient({ apiKey: call.apiKey, ...(call.baseUrl ? { baseURL: call.baseUrl } : {}), timeout: 6000, retry: { maxRetries: 1 } }) };
+  if (client?.key !== key) client = { key, client: new TypeSafeClient(clientOptions(call)) };
   const t0 = performance.now();
   // Die Antworttypen des SDK hängen an den Fragetypen; hier reichen die zwei Felder.
   const res = (await client.client.systemOne(buildChoiceRequest(text, ctx, call.model || JEV_MODEL, call.language) as never)) as unknown as {

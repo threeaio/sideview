@@ -12,7 +12,8 @@ export const LANGUAGES: readonly Language[] = ["de", "en"];
 
 /**
  * Entscheidungsmodell für Sprachbefehle: Jev von TypeSafe oder ein Dienst mit derselben Schnittstelle
- * (POST <baseUrl>/v1/systemone), etwa Kev lokal. Leer heißt: Vorgabe (api.typesafe.ai, jev). Der Schlüssel steht
+ * (POST <baseUrl>/v1/systemone), etwa Kev lokal. Leer heißt: Vorgabe (api.typesafe.ai, jev). Eine eigene Adresse
+ * bekommt die Anfragen unkomprimiert (`clientOptions` in main/voice/jev.ts). Der Schlüssel steht
  * nie hier, sondern in der Keychain oder in TYPESAFE_API_KEY.
  */
 export type DecisionBackend = { baseUrl: string; model: string };
